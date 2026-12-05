@@ -444,58 +444,59 @@
     }
     return { N: N_LUT, tR, tG, tB };
   }
-
   // ---- 导出 .cube 文件 ----
-  exportBtn.addEventListener('click', () => {
-    if (!lutTable) return;
-    const size = 33; // 默认生成 33x33x33 的高精度 LUT
-    const { N, tR, tG, tB } = lutTable;
-    const scale = (N - 1) / 255;
-    const lines = [];
-    
-    lines.push(`TITLE "LUMIQ_MAX_${currentRefName}"`);
-    lines.push(`LUT_3D_SIZE ${size}`);
-    lines.push('DOMAIN_MIN 0.0 0.0 0.0');
-    lines.push('DOMAIN_MAX 1.0 1.0 1.0');
-    lines.push('');
-    
-    const denom = size - 1;
-    // 注意：.cube 文件的遍历顺序通常是 R 最快，G 其次，B 最慢
-    for (let bi = 0; bi < size; bi++) {
-      for (let gi = 0; gi < size; gi++) {
-        for (let ri = 0; ri < size; ri++) {
-          const R = ri / denom * 255, G = gi / denom * 255, B = bi / denom * 255;
-          // 计算亮度
-          const luma = 0.2126*R + 0.7152*G + 0.0722*B;
-          let idx = (luma * scale) | 0;
-          if (idx >= N) idx = N - 1;
-          
-          // 叠加偏移并钳制
-          let rr = R + tR[idx]; if (rr < 0) rr = 0; else if (rr > 255) rr = 255;
-          let gg = G + tG[idx]; if (gg < 0) gg = 0; else if (gg > 255) gg = 255;
-          let bb = B + tB[idx]; if (bb < 0) bb = 0; else if (bb > 255) bb = 255;
-          
-          // 转回 0-1 并保留 6 位小数
-          lines.push(
-            (rr/255).toFixed(6) + ' ' + 
-            (gg/255).toFixed(6) + ' ' + 
-            (bb/255).toFixed(6)
-          );
-        }
+exportBtn.addEventListener('click', () => {
+  if (!lutTable) return;
+  const size = 33; // 33x33x33 的标准高精度
+  const { N, tR, tG, tB } = lutTable;
+  const scale = (N - 1) / 255;
+  
+  // 使用数组存储，最后用 \r\n 拼接，确保 Windows 软件完美识别
+  const lines = [];
+  
+  // 标准 LUT 注释头
+  lines.push(`# Created by LUMIQ MAX`);
+  lines.push(`TITLE "LUMIQ_${currentRefName}"`);
+  lines.push(`LUT_3D_SIZE ${size}`);
+  lines.push(`DOMAIN_MIN 0.0 0.0 0.0`);
+  lines.push(`DOMAIN_MAX 1.0 1.0 1.0`);
+  lines.push(''); // 空行分隔
+  
+  const denom = size - 1;
+  // .cube 文件标准遍历顺序：R 变化最快，G 其次，B 最慢
+  for (let bi = 0; bi < size; bi++) {
+    for (let gi = 0; gi < size; gi++) {
+      for (let ri = 0; ri < size; ri++) {
+        const R = ri / denom * 255, G = gi / denom * 255, B = bi / denom * 255;
+        const luma = 0.2126 * R + 0.7152 * G + 0.0722 * B;
+        let idx = (luma * scale) | 0;
+        if (idx >= N) idx = N - 1;
+        
+        // 叠加色彩偏移并钳制在 0-255 之间
+        let rr = R + tR[idx]; if (rr < 0) rr = 0; else if (rr > 255) rr = 255;
+        let gg = G + tG[idx]; if (gg < 0) gg = 0; else if (gg > 255) gg = 255;
+        let bb = B + tB[idx]; if (bb < 0) bb = 0; else if (bb > 255) bb = 255;
+        
+        // 转为 0.0 - 1.0 的格式，保留 6 位小数
+        lines.push(
+          (rr / 255).toFixed(6) + ' ' + 
+          (gg / 255).toFixed(6) + ' ' + 
+          (bb / 255).toFixed(6)
+        );
       }
     }
-    
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `LUMIQ_${currentRefName}_33x33x33.cube`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  });
-
-})();
-</script>
-</body>
-</html>
+  }
+  
+  // 核心修改 1：使用 \r\n 换行，修复 Windows 兼容性
+  const fileContent = lines.join('\r\n');
+  
+  // 核心修改 2：强制类型为 octet-stream 并赋予 .cube 后缀
+  const blob = new Blob([fileContent], { type: 'application/octet-stream' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `LUMIQ_${currentRefName}_33x33x33.cube`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
