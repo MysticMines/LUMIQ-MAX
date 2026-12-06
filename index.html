@@ -4,13 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>LUMIQ MAX - 智能色彩提取</title>
-<!-- 引入 Monoton 字体 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Monoton&display=swap" rel="stylesheet">
 
 <style>
-  /* ================= 全局与背景 ================= */
   :root {
     --blue-btn: #5d8bf4;
     --blue-btn-active: #4a74d8;
@@ -25,11 +23,15 @@
     min-height: 100vh;
   }
 
-  /* 极光背景层 */
-  #aurora-bg {
-    position: fixed; inset: 0; z-index: -1;
-    background: #fff; overflow: hidden;
+  /* 微信提示 */
+  #wechat-tip {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); 
+    color: white; z-index: 99999; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding: 20px; font-family: var(--font-pingfang);
   }
+
+  /* 极光背景 */
+  #aurora-bg { position: fixed; inset: 0; z-index: -1; background: #fff; overflow: hidden; }
   .glow { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.8; }
   .glow-1 { width: 60vw; height: 60vw; background: #ffe6b3; top: -10%; left: -10%; }
   .glow-2 { width: 70vw; height: 70vw; background: #cce5ff; top: -15%; right: -15%; }
@@ -37,146 +39,217 @@
   .glow-4 { width: 60vw; height: 60vw; background: #e6ccff; bottom: 10%; right: -10%; }
   .glow-5 { width: 100vw; height: 100vh; background: #f5f0ff; top: 20%; left: -20%; filter: blur(120px); }
 
-  /* ================= 主容器 ================= */
   .main-container {
     position: relative; z-index: 10;
     max-width: 440px; margin: 0 auto;
-    padding: 8vh 24px 6vh;
+    padding: 6vh 24px 6vh;
     display: flex; flex-direction: column;
     min-height: 100vh;
   }
 
-  /* 品牌 Logo */
+  /* 顶部导航图标 */
+  .top-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 4vh;
+  }
+  .icon-btn {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid rgba(255,255,255,0.8);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    cursor: pointer; transition: transform 0.2s;
+  }
+  .icon-btn:active { transform: scale(0.9); }
+  .icon-btn svg { width: 22px; height: 22px; fill: #333; }
+
   .brand-logo {
     font-family: 'Monoton', cursive;
-    font-size: 38px;
-    color: #1a1a1a;
-    text-align: center;
-    margin-bottom: 8vh;
+    font-size: 36px; color: #1a1a1a;
+    text-align: center; margin-bottom: 6vh;
     letter-spacing: 2px;
-    word-break: break-word;
   }
 
-  /* ================= 上传区域 ================= */
+  /* 上传区域 */
   .upload-card {
-    width: 100%;
-    aspect-ratio: 4 / 3;
+    width: 100%; aspect-ratio: 4 / 3;
     border-radius: 24px;
     background: rgba(255, 255, 255, 0.4);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 2px dashed rgba(150, 120, 255, 0.5); /* 彩色虚线 */
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border: 2px dashed rgba(150, 120, 255, 0.5);
     display: flex; align-items: center; justify-content: center;
     cursor: pointer; position: relative; overflow: hidden;
     transition: all 0.3s ease;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.04);
     margin-bottom: 24px;
   }
-  .upload-card:hover {
-    background: rgba(255, 255, 255, 0.6);
-    border-color: rgba(150, 120, 255, 0.8);
-  }
-  .upload-card.has-image {
-    border: none;
-    background: #000;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
-  }
-  .upload-placeholder {
-    font-size: 20px; font-weight: 600; color: #666;
-    letter-spacing: 1px;
-  }
-  .uploaded-image {
-    width: 100%; height: 100%; object-fit: cover; display: none;
-  }
-  input[type="file"] { display: none; }
+  .upload-card.has-image { border: none; background: #000; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15); }
+  .upload-placeholder { font-size: 20px; font-weight: 600; color: #666; letter-spacing: 1px; }
+  .uploaded-image { width: 100%; height: 100%; object-fit: cover; display: none; }
+  #fileInput { position: absolute; inset: 0; opacity: 0; cursor: pointer; z-index: 10; }
 
-  /* ================= 色卡区域 ================= */
-  .palette-container {
-    display: none; /* 默认隐藏 */
-    width: 100%;
-    height: 48px;
-    gap: 10px;
-    margin-bottom: 24px;
-    animation: fadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  /* 自定义命名输入框 */
+  .name-input-wrapper {
+    display: none; width: 100%; margin-bottom: 16px;
+    background: rgba(255,255,255,0.5); backdrop-filter: blur(10px);
+    border-radius: 12px; padding: 12px 16px;
+    border: 1px solid rgba(255,255,255,0.8);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.03);
   }
-  .color-swatch {
-    flex: 1;
-    border-radius: 12px;
-    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.05);
-    transition: transform 0.2s;
+  .name-input-wrapper input {
+    width: 100%; border: none; background: transparent;
+    font-size: 15px; color: #333; outline: none;
+    font-family: var(--font-pingfang);
   }
-  .color-swatch:hover { transform: translateY(-2px); }
+  .name-input-wrapper input::placeholder { color: #999; }
 
-  /* ================= 进度条区域 ================= */
+  /* 进度条与色卡 */
   .progress-wrapper {
-    width: 100%;
-    height: 10px;
-    background: rgba(255, 255, 255, 0.5);
-    border-radius: 10px;
-    margin-bottom: 24px;
-    overflow: hidden;
-    display: none; /* 默认隐藏 */
-    box-shadow: inset 0 1px 3px rgba(0,0,0,0.05);
+    width: 100%; height: 8px; background: rgba(255, 255, 255, 0.5);
+    border-radius: 10px; margin-bottom: 24px; overflow: hidden; display: none;
   }
   .progress-bar {
-    width: 0%;
-    height: 100%;
-    border-radius: 10px;
-    /* Hello 同款紫粉渐变 */
+    width: 0%; height: 100%;
     background: linear-gradient(90deg, #9b51e0, #f27a7d, #9b51e0, #f27a7d);
     background-size: 300% 100%;
     animation: flowLight 1.5s linear infinite;
     transition: width 0.2s ease-out;
   }
+  .palette-container { display: none; width: 100%; height: 44px; gap: 10px; margin-bottom: 24px; animation: fadeUp 0.5s forwards; }
+  .color-swatch { flex: 1; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08); }
 
-  /* ================= 导出按钮 ================= */
+  /* 导出按钮 */
   .export-btn {
-    margin-top: auto; /* 推到底部 */
-    width: 100%;
-    background: var(--blue-btn);
-    border-radius: 40px;
-    padding: 16px;
+    margin-top: auto; width: 100%; background: var(--blue-btn);
+    border-radius: 40px; padding: 16px;
     display: flex; align-items: center; justify-content: center; gap: 12px;
     color: #fff; font-size: 18px; font-weight: 600;
     border: none; cursor: pointer;
     box-shadow: 0 10px 30px rgba(93, 139, 244, 0.4);
     transition: all 0.2s ease;
   }
-  .export-btn:not(:disabled):active {
-    transform: scale(0.96);
-    background: var(--blue-btn-active);
-  }
-  .export-btn:disabled {
-    background: #cbd5e1;
-    box-shadow: none;
-    cursor: not-allowed;
-  }
-  .film-icon { width: 28px; height: 28px; }
+  .export-btn:not(:disabled):active { transform: scale(0.96); background: var(--blue-btn-active); }
+  .export-btn:disabled { background: #cbd5e1; box-shadow: none; cursor: not-allowed; }
+  .film-icon { width: 26px; height: 26px; }
 
-  /* 动画 */
-  @keyframes flowLight {
-    0% { background-position: 100% 0%; }
-    100% { background-position: 0% 0%; }
+  /* 弹窗通用遮罩 */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.3);
+    z-index: 100; display: none; opacity: 0; transition: opacity 0.3s;
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   }
-  @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
+  .overlay.show { display: block; opacity: 1; }
+
+  /* 左上角：iOS 26 液态玻璃设置框 */
+  .settings-popover {
+    position: fixed; top: 10vh; left: 20px; width: 240px;
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(30px) saturate(150%); -webkit-backdrop-filter: blur(30px) saturate(150%);
+    border-radius: 24px; padding: 16px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.1), inset 0 0 0 1px rgba(255,255,255,0.6);
+    z-index: 101; display: none;
+    transform-origin: top left; animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }
+  .settings-popover h4 { font-size: 13px; color: #666; margin-bottom: 12px; padding-left: 8px; text-transform: uppercase; letter-spacing: 0.5px;}
+  .format-option {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px; border-radius: 12px; cursor: pointer;
+    font-size: 15px; font-weight: 500; color: #333;
+    transition: background 0.2s;
+  }
+  .format-option:hover { background: rgba(0,0,0,0.05); }
+  .format-option.active { background: rgba(255,255,255,0.9); box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+  .format-option .check { display: none; color: var(--blue-btn); font-weight: bold; }
+  .format-option.active .check { display: block; }
+
+  /* 右上角：历史仓库抽屉 */
+  .history-drawer {
+    position: fixed; top: 0; right: -100%; width: 85%; max-width: 360px; height: 100vh;
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+    z-index: 102; transition: right 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: -10px 0 40px rgba(0,0,0,0.1);
+    padding: 24px; display: flex; flex-direction: column;
+  }
+  .history-drawer.open { right: 0; }
+  .drawer-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .drawer-header h3 { font-size: 20px; font-weight: 700; }
+  .close-drawer { background: none; border: none; font-size: 24px; cursor: pointer; color: #666; }
+  .history-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .history-item {
+    background: #fff; border-radius: 16px; padding: 16px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .history-item-header { display: flex; justify-content: space-between; font-size: 13px; color: #888; }
+  .history-item-name { font-weight: 600; color: #333; font-size: 15px; }
+  .history-item-swatches { display: flex; height: 24px; border-radius: 6px; overflow: hidden; gap: 2px; }
+  .history-item-swatches div { flex: 1; }
+  .history-item-btn {
+    background: rgba(93, 139, 244, 0.1); color: var(--blue-btn);
+    border: none; padding: 8px; border-radius: 8px; font-weight: 600; cursor: pointer;
+  }
+
+  @keyframes flowLight { 0% { background-position: 100% 0%; } 100% { background-position: 0% 0%; } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes popIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
 </style>
 </head>
 <body>
 
-<!-- 极光背景层 -->
+<!-- 微信提示 -->
+<div id="wechat-tip">
+  <h2 style="font-size:24px; margin-bottom:16px;">请使用浏览器打开</h2>
+  <p style="font-size:16px; line-height:1.6; opacity:0.8;">微信内无法调用手机相册<br>请点击右上角「···」<br>选择「在浏览器中打开」</p>
+</div>
+
 <div id="aurora-bg">
-  <div class="glow glow-1"></div>
-  <div class="glow glow-2"></div>
-  <div class="glow glow-3"></div>
-  <div class="glow glow-4"></div>
-  <div class="glow glow-5"></div>
+  <div class="glow glow-1"></div><div class="glow glow-2"></div><div class="glow glow-3"></div><div class="glow glow-4"></div><div class="glow glow-5"></div>
+</div>
+
+<!-- 遮罩层 -->
+<div class="overlay" id="overlay"></div>
+
+<!-- 左上角格式选择弹窗 -->
+<div class="settings-popover" id="settingsPopover">
+  <h4>导出格式设置</h4>
+  <div class="format-option active" data-format="cube">
+    <span>Standard (.cube)</span>
+    <span class="check">✓</span>
+  </div>
+  <div class="format-option" data-format="np3">
+    <span>Nikon NP3</span>
+    <span class="check">✓</span>
+  </div>
+  <div class="format-option" data-format="vlt">
+    <span>Panasonic (.vlt)</span>
+    <span class="check">✓</span>
+  </div>
+</div>
+
+<!-- 右上角历史记录抽屉 -->
+<div class="history-drawer" id="historyDrawer">
+  <div class="drawer-header">
+    <h3>我的仓库</h3>
+    <button class="close-drawer" id="closeDrawer">×</button>
+  </div>
+  <div class="history-list" id="historyList">
+    <!-- 历史记录通过 JS 插入 -->
+  </div>
 </div>
 
 <div class="main-container">
-  <!-- 顶部 Logo -->
+  <!-- 顶部导航 -->
+  <div class="top-bar">
+    <div class="icon-btn" id="infoBtn">
+      <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+    </div>
+    <div class="icon-btn" id="historyBtn">
+      <svg viewBox="0 0 24 24"><path d="M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z"/></svg>
+    </div>
+  </div>
+
   <div class="brand-logo">LUMIQ MAX</div>
 
   <!-- 上传卡片 -->
@@ -186,35 +259,25 @@
     <input type="file" id="fileInput" accept="image/*">
   </div>
 
-  <!-- 色卡区域 -->
-  <div class="palette-container" id="paletteContainer">
-    <!-- 色卡由 JS 动态生成 -->
+  <!-- 自定义命名输入 -->
+  <div class="name-input-wrapper" id="nameInputWrapper">
+    <input type="text" id="lutNameInput" placeholder="输入 LUT 名称" maxlength="20">
   </div>
 
-  <!-- 进度条区域 -->
-  <div class="progress-wrapper" id="progressWrapper">
-    <div class="progress-bar" id="progressBar"></div>
-  </div>
+  <div class="palette-container" id="paletteContainer"></div>
+  <div class="progress-wrapper" id="progressWrapper"><div class="progress-bar" id="progressBar"></div></div>
 
   <!-- 导出按钮 -->
   <button class="export-btn" id="exportBtn" disabled>
-    <!-- 手绘矢量还原图二的胶卷相机图标 -->
     <svg class="film-icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <!-- 胶片外轮廓 -->
       <rect x="6" y="10" width="26" height="28" rx="6" fill="white" fill-opacity="0.15" stroke="white" stroke-width="2.5"/>
-      <!-- 内部左侧小方块 -->
-      <rect x="10" y="14" width="6" height="6" rx="1.5" fill="white"/>
-      <rect x="18" y="14" width="6" height="6" rx="1.5" fill="white"/>
-      <rect x="10" y="28" width="6" height="6" rx="1.5" fill="white"/>
-      <rect x="18" y="28" width="6" height="6" rx="1.5" fill="white"/>
-      <!-- 中间绿底条 -->
+      <rect x="10" y="14" width="6" height="6" rx="1.5" fill="white"/><rect x="18" y="14" width="6" height="6" rx="1.5" fill="white"/>
+      <rect x="10" y="28" width="6" height="6" rx="1.5" fill="white"/><rect x="18" y="28" width="6" height="6" rx="1.5" fill="white"/>
       <rect x="10" y="22" width="14" height="4" rx="2" fill="#75E67B"/>
-      <!-- 右侧机身/齿轮 -->
       <rect x="32" y="14" width="10" height="20" rx="4" fill="white" fill-opacity="0.15" stroke="white" stroke-width="2.5"/>
-      <!-- 右侧绿色灯条 -->
       <rect x="35" y="18" width="4" height="12" rx="2" fill="#75E67B"/>
     </svg>
-    <span>导出</span>
+    <span>导出 LUT</span>
   </button>
 </div>
 
@@ -222,60 +285,118 @@
 (function(){
   'use strict';
 
+  // ================= 环境检测 =================
+  if (navigator.userAgent.toLowerCase().indexOf('micromessenger') !== -1) {
+    document.getElementById('wechat-tip').style.display = 'flex';
+  }
+
+  // ================= DOM 元素 =================
   const uploadCard = document.getElementById('uploadCard');
   const fileInput = document.getElementById('fileInput');
   const uploadPlaceholder = document.getElementById('uploadPlaceholder');
   const uploadedImage = document.getElementById('uploadedImage');
+  const nameInputWrapper = document.getElementById('nameInputWrapper');
+  const lutNameInput = document.getElementById('lutNameInput');
+  
   const paletteContainer = document.getElementById('paletteContainer');
   const progressWrapper = document.getElementById('progressWrapper');
   const progressBar = document.getElementById('progressBar');
   const exportBtn = document.getElementById('exportBtn');
+  
+  const overlay = document.getElementById('overlay');
+  const infoBtn = document.getElementById('infoBtn');
+  const settingsPopover = document.getElementById('settingsPopover');
+  const historyBtn = document.getElementById('historyBtn');
+  const historyDrawer = document.getElementById('historyDrawer');
+  const closeDrawer = document.getElementById('closeDrawer');
+  const historyList = document.getElementById('historyList');
 
-  let currentRefName = 'LUMIQ_MAX_color';
-  let lutTable = null; // 保存当前计算出的 LUT 数据
+  // ================= 状态 =================
+  let currentRefName = 'LUMIQ_Color';
+  let lutTable = null;
+  let currentPalette = [];
+  let exportFormat = 'cube'; // 'cube' | 'np3' | 'vlt'
+  let historyData = []; // 历史记录
 
-  // 点击上传
-  uploadCard.addEventListener('click', () => fileInput.click());
+  // ================= 弹窗逻辑 =================
+  function openOverlay() { overlay.classList.add('show'); }
+  function closeAllPopups() {
+    overlay.classList.remove('show');
+    settingsPopover.style.display = 'none';
+    historyDrawer.classList.remove('open');
+  }
 
-  // 处理文件选择
+  overlay.addEventListener('click', closeAllPopups);
+
+  // 打开左上角设置
+  infoBtn.addEventListener('click', () => {
+    if (settingsPopover.style.display === 'block') {
+      closeAllPopups();
+    } else {
+      settingsPopover.style.display = 'block';
+      openOverlay();
+    }
+  });
+
+  // 选择格式
+  document.querySelectorAll('.format-option').forEach(opt => {
+    opt.addEventListener('click', () => {
+      document.querySelectorAll('.format-option').forEach(o => o.classList.remove('active'));
+      opt.classList.add('active');
+      exportFormat = opt.getAttribute('data-format');
+      setTimeout(closeAllPopups, 200);
+    });
+  });
+
+  // 打开右上角历史记录
+  historyBtn.addEventListener('click', () => {
+    renderHistory();
+    historyDrawer.classList.add('open');
+    openOverlay();
+  });
+  closeDrawer.addEventListener('click', closeAllPopups);
+
+  // ================= 核心：背景分离 + 色彩提取 =================
+  
+  // 处理文件上传
   fileInput.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    
     currentRefName = file.name.replace(/\.[^.]+$/, '');
+    lutNameInput.value = currentRefName;
+    
     processFile(file);
   });
 
-  // 处理图片并开始追色
   function processFile(file) {
     const reader = new FileReader();
     reader.onload = (e) => {
       const img = new Image();
       img.onload = () => {
-        // 更新 UI
         uploadedImage.src = e.target.result;
         uploadedImage.style.display = 'block';
         uploadPlaceholder.style.display = 'none';
         uploadCard.classList.add('has-image');
         
-        // 重置状态
+        // 重置 UI
+        nameInputWrapper.style.display = 'none';
         paletteContainer.style.display = 'none';
         paletteContainer.innerHTML = '';
         exportBtn.disabled = true;
         
-        // 启动光感进度条
+        // 显示进度条
         progressWrapper.style.display = 'block';
         progressBar.style.width = '0%';
         
         let progress = 0;
         const interval = setInterval(() => {
           progress += Math.random() * 20;
-          if (progress > 90) progress = 90; // 卡在 90% 等待计算完成
+          if (progress > 90) progress = 90;
           progressBar.style.width = progress + '%';
         }, 150);
 
-        // 延迟一小会儿让动画效果展现，然后执行核心算法
         setTimeout(() => {
-          // 1. 降采样绘图用于分析，提高性能
           const MAX = 600;
           const scale = Math.min(1, MAX / Math.max(img.width, img.height));
           const w = Math.max(1, Math.round(img.width * scale));
@@ -287,92 +408,66 @@
           ctx.drawImage(img, 0, 0, w, h);
           const imgData = ctx.getImageData(0, 0, w, h);
 
-          // 2. 提取色卡
-          const palette = extractPalette(imgData);
-          renderPalette(palette);
-
-          // 3. 计算 LUT 色调映射表
-          const offsets = analyzeTint(imgData);
+          // 核心：提取背景色调（排除中心主体）
+          const offsets = analyzeBackgroundTint(imgData);
           lutTable = buildTable(offsets, 1.0);
 
-          // 4. 完成进度条
+          // 提取背景色卡
+          currentPalette = extractBackgroundPalette(imgData);
+          renderPalette(currentPalette, paletteContainer);
+
+          // 保存到历史记录
+          saveHistory(currentRefName, currentPalette);
+
           clearInterval(interval);
           progressBar.style.width = '100%';
           
           setTimeout(() => {
             progressWrapper.style.display = 'none';
             paletteContainer.style.display = 'flex';
+            nameInputWrapper.style.display = 'block';
             exportBtn.disabled = false;
           }, 300);
 
-        }, 1200); // 模拟约1.2秒的提取过程
+        }, 1200); 
       };
       img.src = e.target.result;
     };
     reader.readAsDataURL(file);
   }
 
-  // ---- 提取主色卡算法 ----
-  function extractPalette(imgData) {
+  // 提取背景色调（忽略中心区域，即人物/主体）
+  function analyzeBackgroundTint(imgData) {
     const d = imgData.data;
-    const colorMap = {};
-    // 跳跃采样，每 40 个像素取一次样（约 10 个像素点）
-    for (let i = 0; i < d.length; i += 40) {
-      // 量化到 32 的步长，合并相近颜色
-      const r = Math.round(d[i] / 32) * 32;
-      const g = Math.round(d[i+1] / 32) * 32;
-      const b = Math.round(d[i+2] / 32) * 32;
-      const key = `${r},${g},${b}`;
-      colorMap[key] = (colorMap[key] || 0) + 1;
-    }
+    const w = imgData.width;
+    const h = imgData.height;
+    const BUCKETS = 64;
     
-    // 按出现频率排序
-    const sorted = Object.entries(colorMap).sort((a, b) => b[1] - a[1]);
-    const palette = [];
-    
-    for (let [colorStr, count] of sorted) {
-      const [r, g, b] = colorStr.split(',').map(Number);
-      // 过滤掉过近的颜色，保证色卡视觉差异
-      let isClose = false;
-      for (let uc of palette) {
-        if (Math.abs(uc.r - r) < 40 && Math.abs(uc.g - g) < 40 && Math.abs(uc.b - b) < 40) {
-          isClose = true; break;
-        }
-      }
-      if (!isClose) {
-        palette.push({ r, g, b });
-        if (palette.length >= 6) break; // 最多取 6 个颜色
-      }
-    }
-    return palette;
-  }
-
-  // ---- 渲染色卡 DOM ----
-  function renderPalette(palette) {
-    paletteContainer.innerHTML = '';
-    palette.forEach(color => {
-      const swatch = document.createElement('div');
-      swatch.className = 'color-swatch';
-      swatch.style.backgroundColor = `rgb(${color.r}, ${color.g}, ${color.b})`;
-      paletteContainer.appendChild(swatch);
-    });
-  }
-
-  // ---- 色调提取核心算法 (亮度区间采样) ----
-  const BUCKETS = 64;
-  function analyzeTint(imgData) {
-    const d = imgData.data;
     const sumR = new Float64Array(BUCKETS), sumG = new Float64Array(BUCKETS), sumB = new Float64Array(BUCKETS);
-    const cnt  = new Uint32Array(BUCKETS);
+    const cnt = new Uint32Array(BUCKETS);
 
-    for (let i = 0; i < d.length; i += 4) {
-      const r = d[i], g = d[i+1], b = d[i+2];
-      const luma = 0.2126*r + 0.7152*g + 0.0722*b;
-      let bi = (luma * BUCKETS / 256) | 0;
-      if (bi >= BUCKETS) bi = BUCKETS - 1;
-      sumR[bi] += r; sumG[bi] += g; sumB[bi] += b; cnt[bi]++;
+    // 定义一个中心椭圆遮罩（忽略中心 50% x 60% 的区域）
+    const cx = w / 2, cy = h / 2;
+    const rx = w * 0.25, ry = h * 0.3;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        // 判断是否在中心主体区域内，如果是，跳过该像素
+        const dx = (x - cx) / rx;
+        const dy = (y - cy) / ry;
+        if (dx * dx + dy * dy < 1.0) continue; // 忽略中心
+
+        const i = (y * w + x) * 4;
+        const r = d[i], g = d[i+1], b = d[i+2];
+        const luma = 0.2126*r + 0.7152*g + 0.0722*b;
+        let bi = (luma * BUCKETS / 256) | 0;
+        if (bi >= BUCKETS) bi = BUCKETS - 1;
+        
+        sumR[bi] += r; sumG[bi] += g; sumB[bi] += b; cnt[bi]++;
+      }
     }
 
+    // 后续处理与之前逻辑相同，填补空洞并平滑
     const avgR = new Float64Array(BUCKETS), avgG = new Float64Array(BUCKETS), avgB = new Float64Array(BUCKETS);
     const valid = new Uint8Array(BUCKETS);
     for (let i = 0; i < BUCKETS; i++) {
@@ -384,7 +479,7 @@
 
     let first = -1, last = -1;
     for (let i = 0; i < BUCKETS; i++) { if (valid[i]) { if (first < 0) first = i; last = i; } }
-    if (first < 0) return null;
+    if (first < 0) return new Array(BUCKETS).fill({r:0,g:0,b:0}); // 极端情况
 
     let prev = first;
     for (let i = first + 1; i <= last; i++) {
@@ -424,6 +519,59 @@
     return offsets;
   }
 
+  // 提取背景主色卡（同样忽略中心区域）
+  function extractBackgroundPalette(imgData) {
+    const d = imgData.data;
+    const w = imgData.width;
+    const h = imgData.height;
+    const colorMap = {};
+    
+    const cx = w / 2, cy = h / 2;
+    const rx = w * 0.25, ry = h * 0.3;
+
+    for (let y = 0; y < h; y += 5) {
+      for (let x = 0; x < w; x += 5) {
+        const dx = (x - cx) / rx;
+        const dy = (y - cy) / ry;
+        if (dx * dx + dy * dy < 1.0) continue; // 忽略中心
+
+        const i = (y * w + x) * 4;
+        const r = Math.round(d[i] / 32) * 32;
+        const g = Math.round(d[i+1] / 32) * 32;
+        const b = Math.round(d[i+2] / 32) * 32;
+        const key = `${r},${g},${b}`;
+        colorMap[key] = (colorMap[key] || 0) + 1;
+      }
+    }
+    
+    const sorted = Object.entries(colorMap).sort((a, b) => b[1] - a[1]);
+    const palette = [];
+    for (let [colorStr, count] of sorted) {
+      const [r, g, b] = colorStr.split(',').map(Number);
+      let isClose = false;
+      for (let uc of palette) {
+        if (Math.abs(uc.r - r) < 40 && Math.abs(uc.g - g) < 40 && Math.abs(uc.b - b) < 40) {
+          isClose = true; break;
+        }
+      }
+      if (!isClose) {
+        palette.push({ r, g, b });
+        if (palette.length >= 6) break;
+      }
+    }
+    return palette;
+  }
+
+  function renderPalette(palette, container) {
+    container.innerHTML = '';
+    palette.forEach(color => {
+      const swatch = document.createElement('div');
+      swatch.className = 'color-swatch';
+      swatch.style.backgroundColor = `rgb(${color.r}, ${color.g}, ${color.b})`;
+      container.appendChild(swatch);
+    });
+  }
+
   // 构建查找表
   const N_LUT = 1024;
   function buildTable(offsets, strength) {
@@ -444,59 +592,40 @@
     }
     return { N: N_LUT, tR, tG, tB };
   }
-  // ---- 导出 .cube 文件 ----
-exportBtn.addEventListener('click', () => {
-  if (!lutTable) return;
-  const size = 33; // 33x33x33 的标准高精度
-  const { N, tR, tG, tB } = lutTable;
-  const scale = (N - 1) / 255;
-  
-  // 使用数组存储，最后用 \r\n 拼接，确保 Windows 软件完美识别
-  const lines = [];
-  
-  // 标准 LUT 注释头
-  lines.push(`# Created by LUMIQ MAX`);
-  lines.push(`TITLE "LUMIQ_${currentRefName}"`);
-  lines.push(`LUT_3D_SIZE ${size}`);
-  lines.push(`DOMAIN_MIN 0.0 0.0 0.0`);
-  lines.push(`DOMAIN_MAX 1.0 1.0 1.0`);
-  lines.push(''); // 空行分隔
-  
-  const denom = size - 1;
-  // .cube 文件标准遍历顺序：R 变化最快，G 其次，B 最慢
-  for (let bi = 0; bi < size; bi++) {
-    for (let gi = 0; gi < size; gi++) {
-      for (let ri = 0; ri < size; ri++) {
-        const R = ri / denom * 255, G = gi / denom * 255, B = bi / denom * 255;
-        const luma = 0.2126 * R + 0.7152 * G + 0.0722 * B;
-        let idx = (luma * scale) | 0;
-        if (idx >= N) idx = N - 1;
-        
-        // 叠加色彩偏移并钳制在 0-255 之间
-        let rr = R + tR[idx]; if (rr < 0) rr = 0; else if (rr > 255) rr = 255;
-        let gg = G + tG[idx]; if (gg < 0) gg = 0; else if (gg > 255) gg = 255;
-        let bb = B + tB[idx]; if (bb < 0) bb = 0; else if (bb > 255) bb = 255;
-        
-        // 转为 0.0 - 1.0 的格式，保留 6 位小数
-        lines.push(
-          (rr / 255).toFixed(6) + ' ' + 
-          (gg / 255).toFixed(6) + ' ' + 
-          (bb / 255).toFixed(6)
-        );
-      }
+
+  // ================= 历史记录 =================
+  function saveHistory(name, palette) {
+    const now = new Date();
+    const timeStr = `${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    
+    // 如果有同名的，替换掉
+    const existIdx = historyData.findIndex(item => item.name === name);
+    const newItem = { name, time: timeStr, palette: [...palette], table: lutTable };
+    
+    if (existIdx !== -1) {
+      historyData[existIdx] = newItem;
+    } else {
+      historyData.unshift(newItem); // 插到最前面
     }
+    if (historyData.length > 20) historyData.pop(); // 限制20条
   }
-  
-  // 核心修改 1：使用 \r\n 换行，修复 Windows 兼容性
-  const fileContent = lines.join('\r\n');
-  
-  // 核心修改 2：强制类型为 octet-stream 并赋予 .cube 后缀
-  const blob = new Blob([fileContent], { type: 'application/octet-stream' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `LUMIQ_${currentRefName}_33x33x33.cube`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-});
+
+  function renderHistory() {
+    historyList.innerHTML = '';
+    if (historyData.length === 0) {
+      historyList.innerHTML = '<p style="text-align:center; color:#999; margin-top:20px; font-size:14px;">暂无记录</p>';
+      return;
+    }
+
+    historyData.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'history-item';
+      
+      let swatchHtml = '<div class="history-item-swatches">';
+      item.palette.forEach(c => {
+        swatchHtml += `<div style="background:rgb(${c.r},${c.g},${c.b})"></div>`;
+      });
+      swatchHtml += '</div>';
+
+      div.innerHTML = `
+        <div class="history-item
